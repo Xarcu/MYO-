@@ -1,19 +1,42 @@
 import time
+import sys
 from pyomyo import Myo
 
-# 1. Initialize and Connect
-m = Myo(mode=None)
-m.connect()
+def get_myo_device():
+    """
+    Optional: If pyomyo's default connect() doesn't find the right one,
+    you can use this to list or filter. However, pyomyo usually connects
+    to the first Myo the BLED112 dongle sees.
+    """
+    print("Searching for Myo Armbands...")
+    # The BLED112 dongle handles the low-level scanning.
+    # We initialize the Myo object.
+    m = Myo(mode=None)
+    
+    try:
+        # m.connect() scans and connects to the first available Myo
+        m.connect()
+        print(f"Connected to Myo Armband!")
+        return m
+    except Exception as e:
+        print(f"Connection failed: {e}")
+        return None
+
+# 1. Initialize and Connect (Generic)
+m = get_myo_device()
+
+if not m:
+    print("No Myo found. Make sure the dongle is in and Myo is charged.")
+    sys.exit()
+
 time.sleep(1)
 
 # 2. FORCE INTERNAL STATE
-# We tell the library we are already synced and in mode 2
 m.emg_mode = 2 
 m.set_leds([0, 255, 0], [0, 255, 0]) # Green LED
 m.vibrate(1)
 
 def proc_emg(emg, moving):
-    # If even one sample arrives, we will see it here
     print(f"EMG SUCCESS: {emg}", end='\r')
 
 m.add_emg_handler(proc_emg)
@@ -29,12 +52,14 @@ try:
         m.write_attr(0x19, b'\x01\x03\x02\x01\x01')
         
         # Check for incoming bytes
-        for _ in range(20): # Run multiple times to clear buffer
+        for _ in range(20): 
             m.run()
             if m.bt.ser.in_waiting > 0:
-                print(f"BYTES DETECTED: {m.bt.ser.in_waiting}", end='\r')
+                # We found data!
+                pass 
         
-        time.sleep(0.5) # Re-send every half second
+        time.sleep(0.5) 
 
 except KeyboardInterrupt:
+    print("\nStopping...")
     m.disconnect()
